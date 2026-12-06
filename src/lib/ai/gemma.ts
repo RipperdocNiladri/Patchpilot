@@ -7,6 +7,7 @@ interface GenerateContentResponse {
     content?: {
       parts?: Array<{
         text?: string;
+        thought?: boolean;
       }>;
     };
   }>;
@@ -58,8 +59,18 @@ export class GemmaClient {
     }
 
     const modelName = this.config.GEMMA_MODEL || "gemma-4-26b-a4b-it";
+    const thinkingLevel = (this.config.GEMMA_THINKING_LEVEL || "MINIMAL").toUpperCase();
     const fullPrompt = `${systemInstruction}\n\n${prompt}`;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
+
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0.2,
+    };
+    if (modelName.toLowerCase().includes("gemma-4")) {
+      generationConfig.thinkingConfig = {
+        thinkingLevel,
+      };
+    }
 
     let response: Response;
     try {
@@ -76,9 +87,7 @@ export class GemmaClient {
               parts: [{ text: fullPrompt }],
             },
           ],
-          generationConfig: {
-            temperature: 0.2,
-          },
+          generationConfig,
         }),
         signal: AbortSignal.timeout(30_000),
       });
@@ -114,7 +123,8 @@ export class GemmaClient {
     const payload = (await response.json()) as GenerateContentResponse;
     const responseText =
       payload.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || "")
+        ?.filter((p) => !p.thought)
+        .map((p) => p.text || "")
         .join("") || "";
 
     const cleaned = this.cleanJsonResponse(responseText);

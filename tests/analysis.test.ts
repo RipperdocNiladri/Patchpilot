@@ -156,6 +156,74 @@ describe("AI Code Explanation & Q&A Routes", () => {
     expect(body.evidence).toContain("const PORT = 3000");
   });
 
+  it("Sends thinkingConfig.thinkingLevel = MINIMAL for Gemma 4 26B and ignores thought parts", async () => {
+    process.env.GEMMA_API_KEY = "test-gemma-key";
+    process.env.GEMMA_MODEL = "gemma-4-26b-a4b-it";
+
+    let capturedBody: Record<string, unknown> | null = null;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("api.github.com/repos/acme/app/contents/src/server.ts")) {
+        return new Response(
+          JSON.stringify({
+            size: 18,
+            encoding: "base64",
+            content: Buffer.from("const PORT = 3000;").toString("base64"),
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("generativelanguage.googleapis.com")) {
+        capturedBody = JSON.parse(String(init?.body || "{}"));
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    { text: "Internal brief reasoning...", thought: true },
+                    {
+                      text: JSON.stringify({
+                        answer: "Port is 3000.",
+                        evidence: "Line 1",
+                        filePath: "src/server.ts",
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const req = new Request("http://localhost:3000/api/analysis/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        owner: "acme",
+        repo: "app",
+        path: "src/server.ts",
+        question: "What port is used?",
+      }),
+    });
+
+    const res = await postAsk(req);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.answer).toBe("Port is 3000.");
+    expect(
+      (
+        capturedBody as {
+          generationConfig?: { thinkingConfig?: { thinkingLevel?: string } };
+        } | null
+      )?.generationConfig?.thinkingConfig?.thinkingLevel
+    ).toBe("MINIMAL");
+  });
+
   it("9. Returns 503 Service Unavailable with clear message when GEMMA_API_KEY is missing on non-demo repo", async () => {
     delete process.env.GEMMA_API_KEY;
 
