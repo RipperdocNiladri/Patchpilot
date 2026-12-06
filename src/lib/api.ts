@@ -23,6 +23,12 @@ export interface AskQuestionResponse {
   filePath?: string;
 }
 
+export interface ContributionPlanResponse {
+  planSource: "ai" | "fallback";
+  fallbackReason?: string;
+  opportunity: ContributionOpportunity;
+}
+
 export class ApiError extends Error {
   status: number;
   detail: string;
@@ -162,4 +168,24 @@ export async function fetchContributions(
     `/api/contributions/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
     { signal }
   );
+}
+
+export async function fetchContributionPlan(
+  params: {
+    owner: string;
+    repo: string;
+    issueNumber?: number;
+    title: string;
+    body: string;
+    labels: string[];
+    issueState?: string;
+    issueUrl?: string;
+  },
+  signal?: AbortSignal
+): Promise<ContributionPlanResponse> {
+  return request<ContributionPlanResponse>("/api/contributions/plan", {
+    method: "POST",
+    body: JSON.stringify(params),
+    signal,
+  });
 }

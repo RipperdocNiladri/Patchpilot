@@ -252,25 +252,41 @@ export const DEMO_OPPORTUNITIES: ContributionOpportunity[] = [
     sourceBadge: { label: "GitHub #42" },
     whyItMatters:
       "Helps first-time contributors run the project locally without authentication errors.",
+    whyBeginner:
+      "Maintainers explicitly tagged this demo issue as 'good first issue' and it only requires documentation updates.",
     targetFiles: [
-      { path: "README.md", lines: "Lines 84 - 96" },
-      { path: ".env.example", lines: "Lines 12 - 14" },
+      {
+        path: "README.md",
+        lines: "Lines 84 - 96",
+        githubUrl: `https://github.com/${DEMO_OWNER}/${DEMO_REPO}/blob/main/README.md`,
+        confirmed: true,
+      },
+      {
+        path: ".env.example",
+        lines: "Lines 12 - 14",
+        githubUrl: `https://github.com/${DEMO_OWNER}/${DEMO_REPO}/blob/main/.env.example`,
+        confirmed: true,
+      },
     ],
+    unconfirmedPaths: [],
+    references: [],
+    analyzedRef: "main",
+    treeStatus: "complete",
     steps: [
       {
         stepNumber: 1,
-        instruction: "Fork and clone the repository locally",
-        command: `git clone https://github.com/your-username/${DEMO_REPO}.git`,
+        instruction:
+          "Read the Environment Variables section in README.md to see how REDIS_HOST and REDIS_PORT are currently documented.",
       },
       {
         stepNumber: 2,
-        instruction: "Create a docs branch",
-        command: "git checkout -b docs/add-redis-env-vars",
+        instruction:
+          "Add REDIS_PASSWORD and REDIS_DB with clear comments to both README.md and .env.example.",
       },
       {
         stepNumber: 3,
         instruction:
-          "Add REDIS_PASSWORD and REDIS_DB to README.md and .env.example",
+          "Check the diff to confirm both files use matching variable names and contain no real secrets.",
       },
     ],
     maintainerTip:
@@ -278,6 +294,17 @@ export const DEMO_OPPORTUNITIES: ContributionOpportunity[] = [
     safetyRating: 98,
     suggestedBranchName: "docs/add-redis-env-vars",
     issueUrl: `https://github.com/${DEMO_OWNER}/${DEMO_REPO}/issues/42`,
+    issueNumber: 42,
+    issueState: "open",
+    githubLabels: ["good first issue", "documentation"],
+    isGoodFirstIssue: true,
+    planSource: "fallback",
+    difficultySource: "github-label",
+    gitCommands: {
+      cloneCommand: `git clone https://github.com/your-username/${DEMO_REPO}.git`,
+      branchCommand: "git checkout -b docs/add-redis-env-vars",
+      commitCommand: 'git commit -m "docs: document REDIS_PASSWORD and REDIS_DB (#42)"',
+    },
   },
   {
     id: "card-b",
@@ -287,29 +314,52 @@ export const DEMO_OPPORTUNITIES: ContributionOpportunity[] = [
     difficulty: "beginner",
     type: "unit-test",
     estimatedMinutes: 30,
-    sourceBadge: { label: "Found in repo" },
+    sourceBadge: { label: "Source scan" },
     whyItMatters:
       "Guarantees test coverage for edge cases and avoids payload regressions.",
-    targetFiles: [{ path: "tests/test_tasks.py", lines: "Lines 32 - 45" }],
+    whyBeginner:
+      "Heuristic suggestion from repository source scan: extends an existing test file with one focused edge-case assertion.",
+    targetFiles: [
+      {
+        path: "tests/test_tasks.py",
+        lines: "Lines 32 - 45",
+        githubUrl: `https://github.com/${DEMO_OWNER}/${DEMO_REPO}/blob/main/tests/test_tasks.py`,
+        confirmed: true,
+      },
+    ],
+    unconfirmedPaths: [],
+    references: [],
+    analyzedRef: "main",
+    treeStatus: "complete",
     steps: [
       {
         stepNumber: 1,
-        instruction: "Create a test branch",
-        command: "git checkout -b test/whitespace-validation",
+        instruction:
+          "Open tests/test_tasks.py in Code Explorer to see how test_create_task_empty_title is written.",
       },
       {
         stepNumber: 2,
-        instruction: "Add test_create_task_whitespace_only test case",
+        instruction:
+          "Add a test_create_task_whitespace_only case verifying that whitespace-only titles return HTTP 400.",
       },
       {
         stepNumber: 3,
-        instruction: "Run pytest",
-        command: "pytest tests/test_tasks.py",
+        instruction:
+          "Run pytest tests/test_tasks.py locally to verify the new test passes.",
       },
     ],
     maintainerTip:
       "Use existing pytest fixtures to keep assertions consistent.",
     safetyRating: 95,
     suggestedBranchName: "test/whitespace-validation",
+    githubLabels: [],
+    isGoodFirstIssue: false,
+    planSource: "repo-scan",
+    difficultySource: "heuristic",
+    gitCommands: {
+      cloneCommand: `git clone https://github.com/your-username/${DEMO_REPO}.git`,
+      branchCommand: "git checkout -b test/whitespace-validation",
+      commitCommand: 'git commit -m "test: cover whitespace-only task titles"',
+    },
   },
 ];

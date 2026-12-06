@@ -38,8 +38,15 @@ export interface GitHubTreeItem {
   url?: string;
 }
 
+export interface GitHubTreeResult {
+  branch: string;
+  tree: GitHubTreeItem[];
+  truncated: boolean;
+}
+
 export interface GitHubIssueItem {
   number?: number;
+  state?: string;
   title?: string;
   body?: string | null;
   html_url?: string;
@@ -90,6 +97,7 @@ const LANGUAGE_MAP: Record<string, string> = {
   jsx: "javascript",
   json: "json",
   md: "markdown",
+  rst: "restructuredtext",
   rs: "rust",
   go: "go",
   java: "java",
@@ -155,12 +163,16 @@ export class GitHubClient {
 
     const bodyText = await response.text().catch(() => "");
 
-    if (response.status === 403) {
-      const remaining = response.headers.get("x-ratelimit-remaining") ?? "0";
-      if (remaining === "0") {
+    if (response.status === 403 || response.status === 429) {
+      const remaining = response.headers.get("x-ratelimit-remaining");
+      if (
+        response.status === 429 ||
+        remaining === "0" ||
+        bodyText.toLowerCase().includes("rate limit")
+      ) {
         throw new HttpError(
           429,
-          "GitHub API rate limit exceeded (60 unauthenticated requests/hour). Add a GITHUB_TOKEN to .env.local for up to 5,000 requests/hour, or explore the built-in demo repository 'fastapi-users/taskflow-api'."
+          "GitHub API rate limit exceeded. Configure a server-side GITHUB_TOKEN to raise limits from 60 to 5,000 requests/hour, or retry shortly."
         );
       }
       throw new HttpError(
@@ -178,15 +190,34 @@ export class GitHubClient {
   }
 
   private async fetchGitHub(url: string): Promise<Response> {
+    const headers = this.getHeaders();
+    let response: Response;
     try {
-      return await this.fetchImpl(url, {
-        headers: this.getHeaders(),
+      response = await this.fetchImpl(url, {
+        headers,
         signal: AbortSignal.timeout(this.config.GITHUB_API_TIMEOUT_MS),
       });
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       throw new HttpError(504, `Unable to reach GitHub API: ${msg}`);
     }
+
+    // If a configured GITHUB_TOKEN is expired/invalid (401), retry once unauthenticated for public repos
+    if (response.status === 401 && headers.Authorization) {
+      const unauthHeaders = { ...headers };
+      delete unauthHeaders.Authorization;
+      try {
+        response = await this.fetchImpl(url, {
+          headers: unauthHeaders,
+          signal: AbortSignal.timeout(this.config.GITHUB_API_TIMEOUT_MS),
+        });
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        throw new HttpError(504, `Unable to reach GitHub API: ${msg}`);
+      }
+    }
+
+    return response;
   }
 
   async getRepository(owner: string, repo: string): Promise<GitHubRepoPayload> {
@@ -212,10 +243,7 @@ export class GitHubClient {
     const url = `${GitHubClient.BASE_URL}/repos/${encodeURIComponent(cleanOwner)}/${encodeURIComponent(cleanRepo)}/readme`;
     let response: Response;
     try {
-      response = await this.fetchImpl(url, {
-        headers: this.getHeaders(),
-        signal: AbortSignal.timeout(this.config.GITHUB_API_TIMEOUT_MS),
-      });
+      response = await this.fetchGitHub(url);
     } catch {
       return null;
     }
@@ -250,11 +278,11 @@ export class GitHubClient {
     };
   }
 
-  async getTree(
+  async getTreeWithMeta(
     owner: string,
     repo: string,
     branch?: string
-  ): Promise<GitHubTreeItem[]> {
+  ): Promise<GitHubTreeResult> {
     const cleanOwner = validateIdentifier(owner, "owner");
     const cleanRepo = validateIdentifier(repo, "repo");
 
@@ -267,16 +295,33 @@ export class GitHubClient {
     const url = `${GitHubClient.BASE_URL}/repos/${encodeURIComponent(cleanOwner)}/${encodeURIComponent(cleanRepo)}/git/trees/${encodeURIComponent(targetBranch)}?recursive=1`;
     const response = await this.fetchGitHub(url);
 
-    if (response.status === 404) {
-      return [];
+    // 404 or 409 (Git Repository is empty)
+    if (response.status === 404 || response.status === 409) {
+      return { branch: targetBranch, tree: [], truncated: false };
     }
 
     await this.handleErrorResponse(
       response,
       `Tree for ${cleanOwner}/${cleanRepo}`
     );
-    const data = (await response.json()) as { tree?: GitHubTreeItem[] };
-    return Array.isArray(data.tree) ? data.tree : [];
+    const data = (await response.json()) as {
+      tree?: GitHubTreeItem[];
+      truncated?: boolean;
+    };
+    return {
+      branch: targetBranch,
+      tree: Array.isArray(data.tree) ? data.tree : [],
+      truncated: Boolean(data.truncated),
+    };
+  }
+
+  async getTree(
+    owner: string,
+    repo: string,
+    branch?: string
+  ): Promise<GitHubTreeItem[]> {
+    const result = await this.getTreeWithMeta(owner, repo, branch);
+    return result.tree;
   }
 
   async getFileContent(
@@ -369,7 +414,7 @@ export class GitHubClient {
       isBinary,
       githubUrl:
         data.html_url ||
-        `https://github.com/${cleanOwner}/${cleanRepo}/blob/main/${cleanPath}`,
+        `https://github.com/${cleanOwner}/${cleanRepo}/blob/${encodeURIComponent(branch || "main")}/${encodedPath}`,
     };
   }
 

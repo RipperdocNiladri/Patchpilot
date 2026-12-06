@@ -6,7 +6,11 @@ import {
   DEMO_REPOSITORY,
   isDemoRepo,
 } from "@/data/demo-repository";
-import { GitHubClient, GitHubTreeItem } from "@/lib/github/client";
+import {
+  GitHubClient,
+  GitHubTreeItem,
+  GitHubTreeResult,
+} from "@/lib/github/client";
 import {
   HttpError,
   validateFilePath,
@@ -38,6 +42,14 @@ const PRIORITY_START_FILES = [
   "README.md",
 ];
 
+const CONTRIBUTING_CANDIDATES = [
+  "contributing.md",
+  ".github/contributing.md",
+  "docs/contributing.md",
+  "docs/contributing.rst",
+  "contributing.rst",
+];
+
 interface InternalTreeNode {
   name: string;
   path: string;
@@ -65,15 +77,24 @@ export class RepositoryService {
     const repoData = await this.github.getRepository(cleanOwner, cleanRepo);
     const defaultBranch = repoData.default_branch || "main";
 
-    const [readmeData, treeItems] = await Promise.all([
+    const [readmeData, treeResult] = await Promise.all([
       this.github.getReadme(cleanOwner, cleanRepo),
-      this.github.getTree(cleanOwner, cleanRepo, defaultBranch),
+      this.github
+        .getTreeWithMeta(cleanOwner, cleanRepo, defaultBranch)
+        .catch(
+          (): GitHubTreeResult => ({
+            branch: defaultBranch,
+            tree: [],
+            truncated: false,
+          })
+        ),
     ]);
 
+    const treeItems = treeResult.tree;
     const filePaths = treeItems
       .filter((item) => item.type === "blob" && item.path)
       .map((item) => item.path as string);
-    const totalFiles = filePaths.length > 0 ? filePaths.length : 1;
+    const totalFiles = filePaths.length > 0 ? filePaths.length : 0;
 
     const topDirs = new Set<string>();
     for (const p of filePaths) {
@@ -88,7 +109,11 @@ export class RepositoryService {
     }
     const coreModulesCount = topDirs.size > 0 ? topDirs.size : 1;
 
-    const recommendedStartFile = this.findRecommendedStart(filePaths);
+    const recommendedStartFile = this.findRecommendedStart(
+      filePaths,
+      readmeData?.path
+    );
+    const contributingFile = this.findContributingFile(filePaths);
 
     const hasReadme = Boolean(readmeData?.content);
     const hasLicense = Boolean(repoData.license);
@@ -102,7 +127,7 @@ export class RepositoryService {
 
     const minutes = Math.max(
       15,
-      Math.min(60, Math.floor(totalFiles / 2) + 10)
+      Math.min(60, Math.floor((totalFiles || 1) / 2) + 10)
     );
 
     let licenseName = "None";
@@ -112,6 +137,11 @@ export class RepositoryService {
     }
 
     const readmeText = readmeData?.content || "";
+    const readmeUrl = readmeData?.html_url
+      ? readmeData.html_url
+      : readmeText
+        ? `https://github.com/${cleanOwner}/${cleanRepo}#readme`
+        : undefined;
 
     return {
       owner: repoData.owner?.login || cleanOwner,
@@ -131,6 +161,11 @@ export class RepositoryService {
       estimatedOnboardingMinutes: minutes,
       recommendedStartFile,
       readme: readmeText ? readmeText.slice(0, 5000) : undefined,
+      readmeUrl,
+      contributingFile,
+      hasLicense: licenseName !== "None",
+      analyzedRef: defaultBranch,
+      treeTruncated: treeResult.truncated,
       topics: Array.isArray(repoData.topics) ? repoData.topics : [],
     };
   }
@@ -148,14 +183,7 @@ export class RepositoryService {
     const treeItems = await this.github.getTree(cleanOwner, cleanRepo, branch);
 
     if (!treeItems || treeItems.length === 0) {
-      return [
-        {
-          name: "README.md",
-          path: "README.md",
-          type: "file",
-          badge: "Recommended Start",
-        },
-      ];
+      return [];
     }
 
     const filtered = treeItems.filter((item) => {
@@ -193,23 +221,46 @@ export class RepositoryService {
     return this.github.getFileContent(cleanOwner, cleanRepo, cleanPath);
   }
 
-  findRecommendedStart(filePaths: string[]): string {
+  findContributingFile(filePaths: string[]): string | undefined {
+    const lowerMap = new Map<string, string>();
+    for (const fp of filePaths) {
+      lowerMap.set(fp.toLowerCase(), fp);
+    }
+    for (const candidate of CONTRIBUTING_CANDIDATES) {
+      const hit = lowerMap.get(candidate);
+      if (hit) return hit;
+    }
+    return filePaths.find((fp) =>
+      fp.toLowerCase().includes("contributing.")
+    );
+  }
+
+  findRecommendedStart(filePaths: string[], readmePath?: string): string {
     for (const candidate of PRIORITY_START_FILES) {
+      if (candidate === "README.md" && readmePath && filePaths.includes(readmePath)) {
+        return readmePath;
+      }
       if (filePaths.includes(candidate)) {
         return candidate;
       }
     }
 
+    // Prefer source entrypoint over arbitrary test or config files
     for (const path of filePaths) {
       const lower = path.toLowerCase();
       if (
-        lower.includes("main.") ||
-        lower.includes("index.") ||
-        lower.includes("app.") ||
-        lower.includes("router")
+        (lower.startsWith("src/") || lower.startsWith("app/") || !lower.includes("/")) &&
+        (lower.includes("main.") ||
+          lower.includes("index.") ||
+          lower.includes("app.") ||
+          lower.includes("router"))
       ) {
         return path;
       }
+    }
+
+    if (readmePath && filePaths.includes(readmePath)) {
+      return readmePath;
     }
 
     return filePaths[0] || "README.md";

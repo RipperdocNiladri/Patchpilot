@@ -127,6 +127,59 @@ export interface AskRequestPayload {
   question: string;
 }
 
+export interface ContributionPlanRequestPayload {
+  owner: string;
+  repo: string;
+  issueNumber?: number;
+  title: string;
+  body: string;
+  labels: string[];
+  issueState?: string;
+  issueUrl?: string;
+}
+
+export function validateContributionPlanPayload(
+  body: unknown
+): ContributionPlanRequestPayload {
+  if (!body || typeof body !== "object") {
+    throw new HttpError(400, "Invalid JSON request body.");
+  }
+  const obj = body as Record<string, unknown>;
+  const owner = validateIdentifier(String(obj.owner ?? ""), "owner");
+  const repo = validateIdentifier(String(obj.repo ?? ""), "repo");
+  const title = typeof obj.title === "string" ? obj.title.trim() : "";
+  if (!title) {
+    throw new HttpError(400, "Issue title is required.");
+  }
+  const issueBody = typeof obj.body === "string" ? obj.body.slice(0, 6000) : "";
+  const labels = Array.isArray(obj.labels)
+    ? obj.labels
+        .filter((l): l is string => typeof l === "string" && l.trim().length > 0)
+        .map((l) => l.trim())
+    : [];
+  const issueNumber =
+    typeof obj.issueNumber === "number" && Number.isFinite(obj.issueNumber)
+      ? Math.trunc(obj.issueNumber)
+      : undefined;
+  const issueState =
+    typeof obj.issueState === "string" ? obj.issueState.trim() : "open";
+  const issueUrl =
+    typeof obj.issueUrl === "string" && /^https?:\/\//i.test(obj.issueUrl.trim())
+      ? obj.issueUrl.trim()
+      : undefined;
+
+  return {
+    owner,
+    repo,
+    issueNumber,
+    title,
+    body: issueBody,
+    labels,
+    issueState,
+    issueUrl,
+  };
+}
+
 export function validateExplainPayload(body: unknown): ExplainRequestPayload {
   if (!body || typeof body !== "object") {
     throw new HttpError(400, "Invalid JSON request body.");

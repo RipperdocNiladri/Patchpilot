@@ -89,9 +89,25 @@ export class GemmaClient {
 
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
+      let friendlyMsg = errText.slice(0, 200);
+      try {
+        const parsedErr = JSON.parse(errText) as {
+          error?: { message?: string; status?: string };
+        };
+        if (parsedErr?.error?.message) {
+          friendlyMsg = parsedErr.error.message;
+        }
+      } catch {
+        // Keep truncated raw text if not JSON
+      }
+
+      const status =
+        response.status === 503 || response.status === 429
+          ? response.status
+          : 502;
       throw new HttpError(
-        502,
-        `Gemma model generation failed (${response.status}): ${errText.slice(0, 200)}`
+        status,
+        `Gemma AI is temporarily unavailable (${response.status}): ${friendlyMsg}`
       );
     }
 

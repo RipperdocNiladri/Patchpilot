@@ -16,6 +16,11 @@ export interface RepositoryMeta {
   estimatedOnboardingMinutes: number;
   recommendedStartFile: string;
   readme?: string;
+  readmeUrl?: string;
+  contributingFile?: string;
+  hasLicense?: boolean;
+  analyzedRef?: string;
+  treeTruncated?: boolean;
   topics?: string[];
 }
 
@@ -52,6 +57,25 @@ export interface CodeExplanation {
   evidenceReferences?: string[];
 }
 
+export interface ContributionTargetFile {
+  path: string;
+  lines: string;
+  githubUrl?: string;
+  confirmed?: boolean;
+}
+
+export interface UnconfirmedTargetHint {
+  candidate: string;
+  reason: "ambiguous" | "not_found" | "tree_unavailable" | "tree_incomplete";
+  matchesCount?: number;
+  note: string;
+}
+
+export interface ContributionReference {
+  label: string;
+  url: string;
+}
+
 export interface ContributionOpportunity {
   id: string;
   title: string;
@@ -63,10 +87,7 @@ export interface ContributionOpportunity {
     label: string;
   };
   whyItMatters: string;
-  targetFiles: Array<{
-    path: string;
-    lines: string;
-  }>;
+  targetFiles: ContributionTargetFile[];
   steps: Array<{
     stepNumber: number;
     instruction: string;
@@ -76,4 +97,22 @@ export interface ContributionOpportunity {
   safetyRating: number;
   suggestedBranchName: string;
   issueUrl?: string;
+  issueNumber?: number;
+  issueState?: string;
+  githubLabels?: string[];
+  isGoodFirstIssue?: boolean;
+  analyzedRef?: string;
+  treeStatus?: "complete" | "incomplete" | "unavailable";
+  references?: ContributionReference[];
+  unconfirmedPaths?: UnconfirmedTargetHint[];
+  whyBeginner?: string;
+  planSource?: "ai" | "fallback" | "repo-scan";
+  fallbackReason?: string;
+  difficultySource?: "github-label" | "ai-suggestion" | "heuristic";
+  gitCommands?: {
+    cloneCommand: string;
+    branchCommand: string;
+    commitCommand: string;
+  };
+  bodyExcerpt?: string;
 }

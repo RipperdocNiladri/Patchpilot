@@ -2,6 +2,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { GET as getRepoOverview } from "@/app/api/repositories/[owner]/[repo]/route";
 import { GET as getRepoTree } from "@/app/api/repositories/[owner]/[repo]/tree/route";
 import { GET as getRepoFile } from "@/app/api/repositories/[owner]/[repo]/files/route";
+import { GitHubClient } from "@/lib/github/client";
 
 describe("Repository Metadata, Tree & File Content Routes", () => {
   afterEach(() => {
@@ -178,5 +179,35 @@ describe("Repository Metadata, Tree & File Content Routes", () => {
     expect(rateLimitRes.status).toBe(429);
     const rateLimitBody = await rateLimitRes.json();
     expect(rateLimitBody.detail).toContain("rate limit exceeded");
+  });
+
+  it("Retries unauthenticated on 401 Bad credentials when a configured GITHUB_TOKEN is expired", async () => {
+    const calls: Array<{ auth?: string }> = [];
+    const client = new GitHubClient(
+      { GITHUB_TOKEN: "expired-token" },
+      async (_input, init) => {
+        const hdrs = (init?.headers || {}) as Record<string, string>;
+        calls.push({ auth: hdrs.Authorization });
+        if (hdrs.Authorization) {
+          return new Response(JSON.stringify({ message: "Bad credentials" }), {
+            status: 401,
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            name: "flask",
+            full_name: "pallets/flask",
+            default_branch: "main",
+          }),
+          { status: 200 }
+        );
+      }
+    );
+
+    const repo = await client.getRepository("pallets", "flask");
+    expect(repo.full_name).toBe("pallets/flask");
+    expect(calls).toHaveLength(2);
+    expect(calls[0].auth).toBe("Bearer expired-token");
+    expect(calls[1].auth).toBeUndefined();
   });
 });
