@@ -236,10 +236,8 @@ export default function CodeExplorer({
         return;
       }
 
-      // 2. Fetch AI explanation for this exact file
-      await requestExplanation(path, reqId, controller.signal);
     },
-    [decodedOwner, decodedRepo, requestExplanation]
+    [decodedOwner, decodedRepo]
   );
 
   const loadTree = useCallback(async () => {
@@ -704,7 +702,7 @@ export default function CodeExplorer({
               <p className="text-xs text-on-surface-variant italic mb-4">
                 {fileLoading
                   ? "Waiting for file content..."
-                  : "Select a source file to view a beginner-friendly explanation."}
+                  : fileData ? <button type="button" className="cta" onClick={handleRetryExplanation}>Explain this file with AI</button> : "Select a file to get started."}
               </p>
             )
           )}
@@ -797,3 +795,4 @@ export default function CodeExplorer({
     </div>
   );
 }
+
