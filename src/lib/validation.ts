@@ -13,11 +13,12 @@ export class HttpError extends Error {
 }
 
 export function handleRouteError(error: unknown): NextResponse {
+  if (!(error instanceof HttpError) || error.status>=500 || error.status===429) console.error(JSON.stringify({event:"pilot_api_failure",status:error instanceof HttpError?error.status:500}));
   if (error instanceof HttpError) {
     return NextResponse.json({ detail: error.detail }, { status: error.status });
   }
   const message =
-    error instanceof Error ? error.message : "Internal server error";
+    "Internal server error";
   return NextResponse.json({ detail: message }, { status: 500 });
 }
 
@@ -213,3 +214,4 @@ export function validateAskPayload(body: unknown): AskRequestPayload {
 
   return { owner, repo, path, question };
 }
+

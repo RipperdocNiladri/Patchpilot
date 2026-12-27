@@ -17,6 +17,7 @@ interface GenerateContentResponse {
   };
 }
 
+let minute = 0, used = 0;
 export class GemmaClient {
   private readonly configOverrides?: Partial<ServerConfig>;
   private readonly fetchImpl: typeof fetch;
@@ -58,6 +59,9 @@ export class GemmaClient {
       );
     }
 
+    const now = Math.floor(Date.now()/60000);
+    if(now!==minute){minute=now;used=0}
+    if(++used>20)throw new HttpError(429,"AI capacity reached. Retry next minute or continue with GitHub.");
     const modelName = this.config.GEMMA_MODEL || "gemma-4-26b-a4b-it";
     const thinkingLevel = (this.config.GEMMA_THINKING_LEVEL || "MINIMAL").toUpperCase();
     const fullPrompt = `${systemInstruction}\n\n${prompt}`;
@@ -142,3 +146,4 @@ export class GemmaClient {
     }
   }
 }
+

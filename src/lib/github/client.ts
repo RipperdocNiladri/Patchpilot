@@ -45,6 +45,7 @@ export interface GitHubTreeResult {
 }
 
 export interface GitHubIssueItem {
+  created_at?:string; updated_at?:string; assignees?:unknown[]; locked?:boolean;
   number?: number;
   state?: string;
   title?: string;
@@ -172,7 +173,7 @@ export class GitHubClient {
       ) {
         throw new HttpError(
           429,
-          "GitHub API rate limit exceeded. Configure a server-side GITHUB_TOKEN to raise limits from 60 to 5,000 requests/hour, or retry shortly."
+          "GitHub API rate limit exceeded. Retry later or browse directly on GitHub."
         );
       }
       throw new HttpError(
@@ -195,6 +196,7 @@ export class GitHubClient {
     try {
       response = await this.fetchImpl(url, {
         headers,
+        next: { revalidate: 120 },
         signal: AbortSignal.timeout(this.config.GITHUB_API_TIMEOUT_MS),
       });
     } catch (error) {
@@ -230,7 +232,9 @@ export class GitHubClient {
       response,
       `Repository ${cleanOwner}/${cleanRepo}`
     );
-    return (await response.json()) as GitHubRepoPayload;
+    const data = (await response.json()) as GitHubRepoPayload;
+    if(data.private) throw new HttpError(404,"Use a public repository.");
+    return data;
   }
 
   async getReadme(
@@ -297,7 +301,7 @@ export class GitHubClient {
 
     // 404 or 409 (Git Repository is empty)
     if (response.status === 404 || response.status === 409) {
-      return { branch: targetBranch, tree: [], truncated: false };
+      return { branch: targetBranch, tree: [], truncated: response.status === 404 };
     }
 
     await this.handleErrorResponse(
@@ -450,3 +454,4 @@ export class GitHubClient {
     );
   }
 }
+

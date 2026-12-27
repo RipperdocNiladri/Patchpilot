@@ -1,186 +1,148 @@
 "use client";
-
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
-const SAMPLE_REPOS = [
-  { label: "pallets/flask", owner: "pallets", repo: "flask" },
-  { label: "expressjs/express", owner: "expressjs", repo: "express" },
-  { label: "pallets/click", owner: "pallets", repo: "click" },
-];
-
-const IDENTIFIER_REGEX = /^[a-zA-Z0-9_.-]+$/;
-
-function validateAndParseRepoInput(rawInput: string): {
-  owner?: string;
-  repo?: string;
-  error?: string;
-} {
-  const raw = rawInput.trim();
-  if (!raw) {
-    return {
-      error:
-        "Please enter a public GitHub URL (e.g. https://github.com/pallets/flask) or shorthand (owner/repo).",
-    };
-  }
-
-  // Reject non-GitHub HTTP URLs explicitly
-  if (/^https?:\/\//i.test(raw) && !/^https?:\/\/(www\.)?github\.com\//i.test(raw)) {
-    return {
-      error:
-        "Only public github.com repository URLs are supported (e.g. https://github.com/pallets/flask).",
-    };
-  }
-
-  const clean = raw
-    .replace(/^https?:\/\/(www\.)?github\.com\//i, "")
-    .replace(/[?#].*$/, "")
-    .replace(/\.git$/i, "")
-    .replace(/^\/+|\/+$/g, "");
-
-  const parts = clean.split("/").filter(Boolean);
-  if (parts.length < 2) {
-    return {
-      error:
-        "Missing repository name. Enter both owner and repository (e.g. pallets/flask or https://github.com/pallets/flask).",
-    };
-  }
-
-  const [owner, repo] = parts;
-  if (
-    !IDENTIFIER_REGEX.test(owner) ||
-    !IDENTIFIER_REGEX.test(repo) ||
-    owner === "." ||
-    owner === ".." ||
-    repo === "." ||
-    repo === ".."
-  ) {
-    return {
-      error:
-        "Invalid owner or repository name. Use letters, numbers, dashes, underscores, or dots (e.g. pallets/flask).",
-    };
-  }
-
-  return { owner, repo };
-}
-
-export default function HomePage() {
-  const router = useRouter();
-  const [url, setUrl] = useState("");
-  const [error, setError] = useState("");
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsed = validateAndParseRepoInput(url);
-    if (parsed.error || !parsed.owner || !parsed.repo) {
-      setError(parsed.error || "Invalid repository URL.");
-      return;
-    }
-
-    router.push(
-      `/repository/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}`
-    );
-  };
-
+import {
+  Github,
+  ArrowRight,
+  ArrowUpRight,
+  FlaskConical,
+  Box,
+  Terminal,
+  Send,
+} from "lucide-react";
+export default function Home() {
+  const router = useRouter(),
+    [error, set] = useState("");
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-20 text-center">
-      <div className="inline-block px-3 py-1 rounded-full bg-surface-container-high text-primary text-xs font-mono mb-6">
-        AI-Powered Repository Onboarding for Beginners
-      </div>
-      <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-on-surface mb-4">
-        Understand any codebase.
-        <br />
-        <span className="text-primary-container">
-          Find your first contribution.
-        </span>
-      </h1>
-      <p className="text-on-surface-variant max-w-2xl mx-auto text-sm sm:text-base mb-8 leading-relaxed">
-        PatchPilot turns unfamiliar open-source repositories into clear, guided
-        learning paths. Explore real repository structure, inspect source code
-        with plain-English AI explanations, and review open GitHub issues with
-        tree-confirmed file links.
-      </p>
-
-      {/* Primary one-click demo action */}
-      <div className="mb-8 flex flex-wrap items-center justify-center gap-3">
-        <Link
-          href="/repository/pallets/flask"
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary-container transition-colors shadow-xs"
-        >
-          <span>Try the Flask demo</span>
-          <span aria-hidden="true">→</span>
-        </Link>
-        <span className="text-xs font-mono text-on-surface-variant">
-          Opens <span className="text-on-surface font-semibold">pallets/flask</span> directly
-        </span>
-      </div>
-
-      {/* Custom repository URL form */}
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className="max-w-2xl mx-auto text-left"
-      >
-        <label
-          htmlFor="repo-url-input"
-          className="block text-xs font-semibold text-on-surface mb-1.5"
-        >
-          Or inspect any public GitHub repository
-        </label>
-        <p id="repo-url-hint" className="text-xs text-on-surface-variant mb-2">
-          Paste a GitHub URL (https://github.com/owner/repo) or shorthand (owner/repo).
-        </p>
-
-        <div className="bg-surface-container-lowest p-2 rounded-2xl border border-surface-container shadow-xs flex flex-col sm:flex-row gap-2">
-          <input
-            id="repo-url-input"
-            name="repositoryUrl"
-            type="text"
-            value={url}
-            onChange={(e) => {
-              setUrl(e.target.value);
-              if (error) setError("");
-            }}
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            aria-describedby={error ? "repo-url-error repo-url-hint" : "repo-url-hint"}
-            aria-invalid={Boolean(error)}
-            placeholder="https://github.com/pallets/flask"
-            className="flex-1 min-w-0 px-4 py-2.5 bg-transparent text-sm sm:text-xs font-mono text-on-surface rounded-xl border border-transparent focus:border-primary-container"
-          />
-          <button
-            type="submit"
-            className="px-5 py-2.5 bg-primary-container hover:bg-primary text-white text-xs font-semibold rounded-xl transition-colors shadow-xs shrink-0"
-          >
-            Explore Repository →
-          </button>
+    <>
+      <div className="hero">
+        <div className="art" aria-hidden="true">
+          <svg viewBox="0 0 400 340" fill="none">
+            <circle cx="232" cy="175" r="130" fill="#ffffff55" />
+            <circle
+              cx="232"
+              cy="175"
+              r="108"
+              stroke="#175346"
+              strokeDasharray="2 7"
+            />
+            <circle cx="246" cy="151" r="72" fill="#dcfa83" />
+            <path
+              d="M-10 285 Q140 325 152 216 C164 130 49 202 124 242 Q195 280 260 120"
+              stroke="#17332e"
+              strokeWidth="2"
+              strokeDasharray="6 6"
+            />
+            <path
+              d="M161 118L326 47 264 215 226 143Z"
+              fill="white"
+              stroke="#112b28"
+              strokeLinejoin="round"
+              strokeWidth="4"
+            />
+            <path d="M226 143L326 47 205 131 214 177Z" fill="#132e2a" />
+            <path
+              d="M92 98h26m-13-13v26M324 236h34m-17-17v34M180 40h16m-8-8v16"
+              stroke="#15322c"
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+            <circle
+              cx="97"
+              cy="282"
+              r="9"
+              fill="#ffab89"
+              stroke="#102d26"
+              strokeWidth="3"
+            />
+          </svg>
         </div>
-
-        {error && (
-          <div
-            id="repo-url-error"
-            role="alert"
-            className="mt-2 px-3 py-2 rounded-xl bg-error-container/50 border border-error/30 text-xs text-error font-medium"
-          >
-            {error}
-          </div>
-        )}
-      </form>
-
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-2 text-xs text-on-surface-variant">
-        <span className="font-mono text-outline">Quick examples:</span>
-        {SAMPLE_REPOS.map((sample) => (
+        <small>
+          <Send size={15} /> Contributor workspace
+        </small>
+        <h1>
+          Find your first
+          <br />
+          open-source issue.
+        </h1>
+        <p>
+          Explore a public GitHub repo, check the setup steps and find an issue
+          you can take on.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const value = String(new FormData(e.currentTarget).get("repo"))
+              .trim()
+              .replace(/^https?:\/\/github\.com\//i, "")
+              .replace(/\/$/, "")
+              .replace(/\.git$/i, "");
+            if (
+              !/^[\w-]{1,39}\/[\w.-]{1,100}$/.test(value) ||
+              /^\.+$/.test(value.split("/")[1])
+            )
+              return set("Enter a GitHub URL or owner/repository.");
+            router.push("/repository/" + value);
+          }}
+        >
+          <Github />
+          <input
+            name="repo"
+            aria-label="Public GitHub repository"
+            placeholder="github.com/owner/repository"
+          />
+          <button className="cta">
+            Explore repo <ArrowRight size={17} />
+          </button>
+        </form>
+        {error && <p role="alert">{error}</p>}
+        <Link className="sample" href="/repository/pallets/flask">
+          Try the Flask demo <ArrowUpRight size={16} />
+        </Link>
+      </div>
+      <h2>Explore repositories</h2>
+      <div className="grid3">
+        {(
+          [
+            [
+              "pallets/flask",
+              "Python",
+              "Build web apps with a lightweight Python framework.",
+              FlaskConical,
+            ],
+            [
+              "expressjs/express",
+              "JavaScript",
+              "Explore routing and middleware for Node.js.",
+              Box,
+            ],
+            [
+              "pallets/click",
+              "Python",
+              "Create command-line tools with Python.",
+              Terminal,
+            ],
+          ] as const
+        ).map(([name, lang, desc, Icon]) => (
           <Link
-            key={sample.label}
-            href={`/repository/${sample.owner}/${sample.repo}`}
-            className="px-3 py-1.5 rounded-lg bg-surface-container font-mono text-xs hover:text-primary transition-colors hover:bg-surface-container-high"
+            key={String(name)}
+            className="panel project"
+            href={"/repository/" + name}
           >
-            {sample.label}
+            <div className="row">
+              <i>
+                <Icon />
+              </i>
+              <span className="grow" />
+              <ArrowUpRight />
+            </div>
+            <h3>{String(name)}</h3>
+            <p>{String(desc)}</p>
+            <b>● &nbsp;{String(lang)}</b>
           </Link>
         ))}
       </div>
-    </div>
+    </>
   );
 }
